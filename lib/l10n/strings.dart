@@ -115,6 +115,14 @@ const Map<String, Map<String, String>> _t = {
     'en': 'No order — just collect everything you did that day'
   },
   'weekStart': {'zh': '每週起始日', 'en': 'Week starts on'},
+  'calendarView': {'zh': '月曆預設顯示', 'en': 'Calendar opens in'},
+  'cvMonth': {'zh': '月', 'en': 'Month'},
+  'cvTwoWeeks': {'zh': '雙週', 'en': '2 weeks'},
+  'cvWeek': {'zh': '週', 'en': 'Week'},
+  'calendarViewHint': {
+    'zh': '開啟 App 時的顯示方式，月曆右上角的按鈕仍可隨時切換',
+    'en': 'How the calendar opens — the button on the calendar still switches anytime'
+  },
   'monday': {'zh': '星期一', 'en': 'Monday'},
   'sunday': {'zh': '星期日', 'en': 'Sunday'},
   'account': {'zh': '帳號', 'en': 'Account'},

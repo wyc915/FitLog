@@ -273,6 +273,18 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ]),
+          section(context.tr('calendarView'), [
+            PillSwitch(
+              labels: [context.tr('cvMonth'), context.tr('cvTwoWeeks'), context.tr('cvWeek')],
+              index: s.calendarView.index,
+              onChanged: (i) => s.setCalendarView(CalendarView.values[i]),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.tr('calendarViewHint'),
+              style: TextStyle(color: AppColors.subtle, fontSize: 12.5),
+            ),
+          ]),
           section(context.tr('weekStart'), [
             PillSwitch(
               labels: [context.tr('monday'), context.tr('sunday')],

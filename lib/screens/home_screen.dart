@@ -25,7 +25,43 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   DateTime _focused = DateTime.now();
-  CalendarFormat _format = CalendarFormat.month;
+
+  /// Starts from the user's preferred view (Settings); the format button
+  /// then cycles as usual for this session.
+  late CalendarView _view = context.read<SettingsProvider>().calendarView;
+  late CalendarFormat _format = _formatOf(_view);
+
+  static CalendarFormat _formatOf(CalendarView v) => switch (v) {
+    CalendarView.month => CalendarFormat.month,
+    CalendarView.twoWeeks => CalendarFormat.twoWeeks,
+    CalendarView.week => CalendarFormat.week,
+  };
+
+  /// Start of the week containing [d] (date only).
+  static DateTime _weekStart(DateTime d, bool monday) {
+    final day = DateTime(d.year, d.month, d.day);
+    final back = monday ? (day.weekday - DateTime.monday) : (day.weekday % 7);
+    return day.subtract(Duration(days: back));
+  }
+
+  /// table_calendar lays out 2-week pages on a fixed grid counted from
+  /// `firstDay`. Anchoring `firstDay` to this week's start (minus a multiple
+  /// of 14 days) makes the page that contains today begin with this week.
+  static DateTime _anchoredFirstDay(bool monday) =>
+      _weekStart(DateTime.now(), monday).subtract(const Duration(days: 14 * 400));
+
+  void _changeFormat(CalendarFormat f, bool monday) {
+    setState(() {
+      if (f != CalendarFormat.month) {
+        final now = DateTime.now();
+        // Looking at the current month: jump to this week.
+        if (_focused.year == now.year && _focused.month == now.month) {
+          _focused = now;
+        }
+      }
+      _format = f;
+    });
+  }
 
   void _openDay(DateTime d) {
     HapticFeedback.lightImpact();
@@ -36,6 +72,17 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    if (settings.calendarView != _view) {
+      // Preference changed in Settings: show it right away.
+      _view = settings.calendarView;
+      _format = _formatOf(_view);
+      final now = DateTime.now();
+      if (_format != CalendarFormat.month &&
+          _focused.year == now.year &&
+          _focused.month == now.month) {
+        _focused = now;
+      }
+    }
     final w = context.watch<WorkoutProvider>();
     final user = context.watch<AuthProvider>().user;
     final monthDays = w.daysInMonth(_focused);
@@ -118,15 +165,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 decoration: cardDecoration(radius: 24),
                 child: TableCalendar(
                   locale: settings.dateLocale,
-                  firstDay: DateTime(2015, 1, 1),
+                  firstDay: _anchoredFirstDay(settings.weekStartsMonday),
                   lastDay: DateTime(2100, 12, 31),
                   focusedDay: _focused,
                   calendarFormat: _format,
                   availableCalendarFormats: {
                     CalendarFormat.month: settings.lang == 'en' ? 'Month' : '月',
                     CalendarFormat.twoWeeks: settings.lang == 'en' ? '2 weeks' : '雙週',
+                    CalendarFormat.week: settings.lang == 'en' ? 'Week' : '週',
                   },
-                  onFormatChanged: (f) => setState(() => _format = f),
+                  onFormatChanged: (f) => _changeFormat(f, settings.weekStartsMonday),
                   startingDayOfWeek: settings.weekStartsMonday
                       ? StartingDayOfWeek.monday
                       : StartingDayOfWeek.sunday,

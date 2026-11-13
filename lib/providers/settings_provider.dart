@@ -4,16 +4,22 @@ import '../services/storage.dart';
 
 enum EditMode { flow, list }
 
+/// How the home calendar first opens (the format button still cycles
+/// month → 2 weeks → week).
+enum CalendarView { month, twoWeeks, week }
+
 class SettingsProvider extends ChangeNotifier {
   String _lang = 'zh';
   EditMode _editMode = EditMode.flow;
   bool _weekStartsMonday = true;
   ThemeMode _themeMode = ThemeMode.system;
+  CalendarView _calendarView = CalendarView.month;
 
   String get lang => _lang;
   EditMode get editMode => _editMode;
   bool get weekStartsMonday => _weekStartsMonday;
   ThemeMode get themeMode => _themeMode;
+  CalendarView get calendarView => _calendarView;
   Locale get locale => _lang == 'en' ? const Locale('en', 'US') : const Locale('zh', 'TW');
   String get dateLocale => _lang == 'en' ? 'en_US' : 'zh_TW';
 
@@ -25,6 +31,9 @@ class SettingsProvider extends ChangeNotifier {
       _weekStartsMonday = (j['weekMon'] as bool?) ?? true;
       _themeMode =
           ThemeMode.values.where((m) => m.name == j['theme']).firstOrNull ?? ThemeMode.system;
+      _calendarView =
+          CalendarView.values.where((v) => v.name == j['calView']).firstOrNull ??
+          CalendarView.month;
     }
   }
 
@@ -33,7 +42,15 @@ class SettingsProvider extends ChangeNotifier {
     'editMode': _editMode.name,
     'weekMon': _weekStartsMonday,
     'theme': _themeMode.name,
+    'calView': _calendarView.name,
   });
+
+  void setCalendarView(CalendarView v) {
+    if (v == _calendarView) return;
+    _calendarView = v;
+    notifyListeners();
+    _save();
+  }
 
   void setLang(String v) {
     if (v == _lang) return;
