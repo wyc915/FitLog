@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Current password / PIN hashing scheme.
 const kdfName = 'pbkdf2-sha256';
@@ -39,8 +40,11 @@ Uint8List pbkdf2(List<int> password, List<int> salt, int iterations, int length)
 String _hex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
 /// Hashes a secret with PBKDF2 on a background isolate so the UI stays smooth.
-Future<String> hashSecret(String secret, String salt, {int iterations = kdfIterations}) =>
-    Isolate.run(() => _hex(pbkdf2(utf8.encode(secret), utf8.encode(salt), iterations, 32)));
+Future<String> hashSecret(String secret, String salt, {int iterations = kdfIterations}) async {
+  // Isolates aren't available on the web build (browser preview only).
+  if (kIsWeb) return hashSecretSync(secret, salt, iterations: iterations);
+  return Isolate.run(() => _hex(pbkdf2(utf8.encode(secret), utf8.encode(salt), iterations, 32)));
+}
 
 /// Synchronous variant (tests / tiny iteration counts).
 String hashSecretSync(String secret, String salt, {int iterations = kdfIterations}) =>
