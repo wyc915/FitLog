@@ -16,6 +16,10 @@ const Map<String, Map<String, String>> _t = {
   'displayName': {'zh': '暱稱（選填）', 'en': 'Display name (optional)'},
   'noAccount': {'zh': '還沒有帳號？', 'en': "Don't have an account?"},
   'haveAccount': {'zh': '已經有帳號？', 'en': 'Already have an account?'},
+  'serverHint': {
+    'zh': '帳號與所有紀錄保存在你的電腦上',
+    'en': 'Your account and data are stored on your PC'
+  },
   'localOnlyHint': {
     'zh': '帳號與所有紀錄只保存在這支手機上',
     'en': 'Your account and data stay on this device only'
@@ -262,6 +266,10 @@ const Map<String, Map<String, String>> _t = {
   'useBio': {'zh': '使用生物辨識', 'en': 'Use biometrics'},
   'bioOn': {'zh': '已啟用生物辨識解鎖', 'en': 'Biometric unlock is on'},
   'unlockHi': {'zh': '歡迎回來，{name}', 'en': 'Welcome back, {name}'},
+  // home server sync (web build)
+  'syncOffline': {'zh': '連不到電腦，變更會在恢復連線後自動儲存', 'en': "Can't reach your PC. Changes will be saved when it's back"},
+  'syncConflict': {'zh': '資料已在其他裝置更新，請重新載入以取得最新內容', 'en': 'Your data was updated on another device. Reload to get the latest'},
+  'reload': {'zh': '重新載入', 'en': 'Reload'},
   // track types
   't_weightReps': {'zh': '重量 × 次數', 'en': 'Weight × reps'},
   't_reps': {'zh': '次數', 'en': 'Reps only'},

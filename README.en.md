@@ -205,6 +205,38 @@ docs/screenshots/             README screenshots
 
 ---
 
+## 📱 Use the web app on iPhone (data on your home PC)
+
+The web build doesn't keep data in the phone's browser. It stores everything on the PC that runs the server, and the iPhone reaches that PC over a private [Tailscale](https://tailscale.com) network.
+
+```
+iPhone Safari ──Tailscale (HTTPS)──▶ PC: tailscale serve ──▶ FitLog server (127.0.0.1:8787) ──▶ FitLogData\fitlog-data.json
+```
+
+**One-time setup (on the PC)**
+
+```bash
+flutter build web                          # build the web app
+dart run bin/fitlog_server.dart            # start the server (keep this window open)
+tailscale serve --bg 8787                  # share it on your tailnet over HTTPS
+tailscale serve status                     # shows the URL, e.g. https://my-pc.tail1234.ts.net
+```
+
+**On the iPhone**: install the Tailscale app and sign in with the same account, open the URL in Safari, then tap Share → **Add to Home Screen**.
+
+| Topic | Details |
+|---|---|
+| Where data lives | `%USERPROFILE%\FitLogData\fitlog-data.json` (change it with `--data <folder>`). Before the first write each day, a copy is saved in `snapshots\` and kept for 30 days |
+| Who can connect | The server only listens on `127.0.0.1`, so the LAN can't reach it. Only devices in your Tailscale account get in, through `tailscale serve`. **Don't use `tailscale funnel`**, which publishes it to the internet |
+| When offline | A banner appears at the top; changes stay in the page and are retried automatically. The app can't open while the PC is unreachable |
+| Several devices | Each device signs in on its own. If another device changed the data, the app asks you to reload so an old screen can't overwrite newer data |
+| Limits | The PC must be on and awake. The web app has no biometrics or screenshot blocking (use the PIN). Export opens the share sheet or downloads the file |
+| Server options | `--port 8787`, `--host 127.0.0.1`, `--data <folder>`, `--web build/web` |
+
+To keep a web build's data in the browser instead (no server): `flutter build web --dart-define=FITLOG_LOCAL=true`.
+
+---
+
 ## 🚀 Build & run
 
 ```bash
@@ -212,7 +244,7 @@ flutter pub get            # install packages
 flutter run                # run on a device or emulator
 flutter test               # unit tests
 flutter build apk          # Android package
-flutter build web          # browser preview build (for previewing only; use Android / iOS for real data)
+flutter build web          # web app (served by bin/fitlog_server.dart, see above)
 ```
 
 - iOS builds are signed and packaged in Xcode on a Mac (`flutter build ios`)

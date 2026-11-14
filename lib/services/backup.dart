@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
@@ -188,6 +191,7 @@ class Backup {
   /// Deletes previously exported files from the temp folder so plain-text
   /// copies of the user's data don't linger on the device.
   static Future<void> purgeExports() async {
+    if (kIsWeb) return; // nothing is written to disk on the web
     try {
       final dir = await getTemporaryDirectory();
       await for (final f in dir.list()) {
@@ -214,12 +218,20 @@ class Backup {
 
   static Future<void> shareJson(String uid, {String? username}) async {
     final data = const JsonEncoder.withIndent(' ').convert(build(uid, username: username));
-    final f = await _write('FitLog-backup-${_stamp()}.json', utf8.encode(data));
+    await _share('FitLog-backup-${_stamp()}.json', utf8.encode(data), 'application/json', 'FitLog backup');
+  }
+
+  /// Shares a file; the web build hands it to the browser (share sheet on
+  /// iPhone, download elsewhere) instead of writing a temp file.
+  static Future<void> _share(String name, List<int> bytes, String mime, String subject) async {
+    final XFile file;
+    if (kIsWeb) {
+      file = XFile.fromData(Uint8List.fromList(bytes), name: name, mimeType: mime);
+    } else {
+      file = XFile((await _write(name, bytes)).path, mimeType: mime);
+    }
     await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(f.path, mimeType: 'application/json')],
-        subject: 'FitLog backup',
-      ),
+      ShareParams(files: [file], fileNameOverrides: [name], subject: subject),
     );
   }
 
@@ -280,12 +292,6 @@ class Backup {
 
   static Future<void> shareCsv(WorkoutProvider w, String lang) async {
     // BOM so Excel opens UTF-8 (Chinese names) correctly.
-    final f = await _write('FitLog-${_stamp()}.csv', utf8.encode('﻿${csv(w, lang)}'));
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(f.path, mimeType: 'text/csv')],
-        subject: 'FitLog CSV',
-      ),
-    );
+    await _share('FitLog-${_stamp()}.csv', utf8.encode('﻿${csv(w, lang)}'), 'text/csv', 'FitLog CSV');
   }
 }

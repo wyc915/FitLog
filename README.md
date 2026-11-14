@@ -203,6 +203,38 @@ docs/screenshots/             README 截圖
 
 ---
 
+## 📱 在 iPhone 用網頁版（資料存在家裡電腦）
+
+網頁版不會把資料存在手機瀏覽器裡，而是存在執行伺服器的電腦上；iPhone 透過 [Tailscale](https://tailscale.com) 私人網路連回電腦操作。
+
+```
+iPhone Safari ──Tailscale（HTTPS）──▶ 電腦：tailscale serve ──▶ FitLog 伺服器（127.0.0.1:8787）──▶ FitLogData\fitlog-data.json
+```
+
+**第一次設定（在電腦上）**
+
+```bash
+flutter build web                          # 產生網頁版
+dart run bin/fitlog_server.dart            # 啟動伺服器（保持視窗開著）
+tailscale serve --bg 8787                  # 把伺服器分享到你的 Tailscale 網路（HTTPS）
+tailscale serve status                     # 查看網址，例如 https://my-pc.tail1234.ts.net
+```
+
+**iPhone 上**：安裝 Tailscale App 並登入同一個帳號 → 用 Safari 開上面的網址 → 分享 →「加入主畫面」。
+
+| 項目 | 說明 |
+|---|---|
+| 資料位置 | `%USERPROFILE%\FitLogData\fitlog-data.json`（可用 `--data <資料夾>` 指定）；每天第一次寫入前自動備份到 `snapshots\`，保留 30 天 |
+| 連線範圍 | 伺服器只聽 `127.0.0.1`，區網連不到；只有你 Tailscale 帳號內的裝置能透過 `tailscale serve` 進來。**請勿使用 `tailscale funnel`**（會公開到網際網路） |
+| 斷線時 | 畫面上方顯示提示，變更保留在頁面中並自動重試；連不到電腦時無法開啟 App |
+| 多裝置 | 每個裝置各自登入。若資料已在其他裝置更新，會要求重新載入，避免舊畫面覆蓋新資料 |
+| 限制 | 電腦需開機且不可睡眠；網頁版沒有生物辨識與防截圖（可用 PIN）；匯出備份會開啟分享選單或直接下載 |
+| 伺服器參數 | `--port 8787`、`--host 127.0.0.1`、`--data <資料夾>`、`--web build/web` |
+
+想讓網頁版改回存在瀏覽器（不需要伺服器）：`flutter build web --dart-define=FITLOG_LOCAL=true`。
+
+---
+
 ## 🚀 開發與建置
 
 ```bash
@@ -210,7 +242,7 @@ flutter pub get            # 安裝套件
 flutter run                # 接手機或模擬器執行
 flutter test               # 單元測試
 flutter build apk          # Android 安裝檔
-flutter build web          # 瀏覽器預覽版（僅供預覽，正式使用請用 Android / iOS）
+flutter build web          # 網頁版（搭配 bin/fitlog_server.dart，見上一節）
 ```
 
 - iOS 需在 Mac 上用 Xcode 簽名打包（`flutter build ios`）

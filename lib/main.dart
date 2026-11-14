@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'l10n/strings.dart';
 import 'providers/auth_provider.dart';
 import 'providers/body_provider.dart';
 import 'providers/lock_provider.dart';
@@ -14,6 +15,9 @@ import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
 import 'services/backup.dart';
+import 'services/platform/reload_stub.dart'
+    if (dart.library.js_interop) 'services/platform/reload_web.dart';
+import 'services/remote_store.dart';
 import 'services/storage.dart';
 import 'theme.dart';
 import 'widgets/exercise_icon.dart';
@@ -23,7 +27,13 @@ final rootNavKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Storage.init();
+  try {
+    await Storage.init();
+  } catch (_) {
+    // Web build: the home PC (bin/fitlog_server.dart) can't be reached.
+    runApp(const _ServerDownApp());
+    return;
+  }
   await initializeDateFormatting('zh_TW');
   await initializeDateFormatting('en_US');
   await ExerciseArt.init();
@@ -141,6 +151,14 @@ class _PaletteScopeState extends State<_PaletteScope> with WidgetsBindingObserve
         !lock.suspendAutoLock &&
         state != AppLifecycleState.resumed;
     if (cover != _cover) setState(() => _cover = cover);
+    if (state == AppLifecycleState.resumed) _checkRemote();
+  }
+
+  /// Web build: reload when another device saved data while this tab was
+  /// in the background, so a stale copy is never edited.
+  Future<void> _checkRemote() async {
+    final remote = Storage.I.remote;
+    if (remote != null && await remote.changedElsewhere()) reloadPage();
   }
 
   @override
@@ -165,6 +183,7 @@ class _PaletteScopeState extends State<_PaletteScope> with WidgetsBindingObserve
     child: Stack(
       children: [
         widget.child,
+        if (Storage.I.remote != null) _SyncBanner(remote: Storage.I.remote!),
         if (_cover)
           Positioned.fill(
             child: ColoredBox(
@@ -175,6 +194,111 @@ class _PaletteScopeState extends State<_PaletteScope> with WidgetsBindingObserve
             ),
           ),
       ],
+    ),
+  );
+}
+
+/// Web build: tells the user when changes aren't reaching the home PC, or
+/// when this copy is out of date and must reload.
+class _SyncBanner extends StatelessWidget {
+  const _SyncBanner({required this.remote});
+  final RemoteStore remote;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<SyncStatus>(
+    valueListenable: remote.status,
+    builder: (context, s, _) {
+      if (s == SyncStatus.ok) return const SizedBox.shrink();
+      final conflict = s == SyncStatus.conflict;
+      final card = Material(
+        color: conflict ? AppColors.card : const Color(0xFFB45309),
+        elevation: 6,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    conflict ? Icons.sync_problem_rounded : Icons.cloud_off_rounded,
+                    color: conflict ? AppColors.brand : Colors.white,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      context.tr(conflict ? 'syncConflict' : 'syncOffline'),
+                      style: TextStyle(
+                        color: conflict ? AppColors.ink : Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (conflict) ...[
+                const SizedBox(height: 12),
+                FilledButton(onPressed: reloadPage, child: Text(context.tr('reload'))),
+              ],
+            ],
+          ),
+        ),
+      );
+      final banner = SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(padding: const EdgeInsets.all(12), child: card),
+        ),
+      );
+      // A conflict blocks the app: editing a stale copy would be lost.
+      return conflict
+          ? Positioned.fill(child: ColoredBox(color: Colors.black54, child: banner))
+          // Informational only: let taps reach the page underneath.
+          : Positioned(left: 0, right: 0, top: 0, child: IgnorePointer(child: banner));
+    },
+  );
+}
+
+/// Shown instead of the app when the web build can't load its data.
+class _ServerDownApp extends StatelessWidget {
+  const _ServerDownApp();
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: buildTheme(lightPalette),
+    home: Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_rounded, size: 56, color: AppColors.brand),
+                const SizedBox(height: 20),
+                const Text(
+                  "連不到 FitLog 電腦\nCan't reach your FitLog PC",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '請確認電腦已開機、伺服器正在執行，且這支手機的 Tailscale 已連線。\n'
+                  'Make sure the PC is on, the server is running and Tailscale is connected.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.subtle, height: 1.5),
+                ),
+                const SizedBox(height: 24),
+                const FilledButton(onPressed: reloadPage, child: Text('重新連線 / Retry')),
+              ],
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

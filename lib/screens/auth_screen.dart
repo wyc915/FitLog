@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../providers/auth_provider.dart';
+import '../services/storage.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -259,11 +260,19 @@ class _AuthScreenState extends State<AuthScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.phone_iphone, size: 16, color: AppColors.subtle),
+                            Icon(
+                              Storage.I.remote != null
+                                  ? Icons.computer_rounded
+                                  : Icons.phone_iphone,
+                              size: 16,
+                              color: AppColors.subtle,
+                            ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                context.tr('localOnlyHint'),
+                                context.tr(
+                                  Storage.I.remote != null ? 'serverHint' : 'localOnlyHint',
+                                ),
                                 style: TextStyle(color: AppColors.subtle, fontSize: 12.5),
                               ),
                             ),
