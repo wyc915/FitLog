@@ -2,7 +2,10 @@
 //
 //   flutter build web
 //   dart run bin/fitlog_server.dart            # http://127.0.0.1:8787
-//   tailscale serve --bg 8787                  # https://<pc>.<tailnet>.ts.net
+//   tailscale serve --bg --https=8443 http://127.0.0.1:8787
+//                                              # https://<pc>.<tailnet>.ts.net:8443
+// (Always pass --https=8443: without it serve takes port 443 and replaces
+// whatever else this PC already serves there.)
 //
 // Options: --port 8787  --host 127.0.0.1  --data <dir>  --web build/web
 //
@@ -263,7 +266,7 @@ Future<void> main(List<String> args) async {
       ..writeln("Can't listen on $host:$port (${e.osError?.message ?? e.message}).")
       ..writeln('Another program is probably using this port. Pick another one, e.g.:')
       ..writeln('  dart run bin/fitlog_server.dart --port 8788')
-      ..writeln('  tailscale serve --bg 8788');
+      ..writeln('  tailscale serve --bg --https=8443 http://127.0.0.1:8788');
     exit(1);
   }
   stdout

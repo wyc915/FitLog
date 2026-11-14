@@ -42,7 +42,7 @@ flowchart LR
         A["Safari / Home Screen icon<br>FitLog web app"]
     end
     subgraph PC["💻 Home PC"]
-        B["tailscale serve<br>HTTPS certificate"]
+        B["tailscale serve<br>HTTPS :8443"]
         C["FitLog server<br>127.0.0.1:8787"]
         D[("FitLogData<br>fitlog-data.json<br>+ snapshots")]
     end
@@ -55,7 +55,7 @@ flowchart LR
 |---|---|
 | **FitLog web app** (Flutter Web, `build/web`) | All screens and features. It loads your data from the PC when it opens and writes each change back in order |
 | **FitLog server** (`bin/fitlog_server.dart`) | Serves the web app and a data API, and stores the data as a JSON file. It only listens on `127.0.0.1`, so the LAN can't reach it |
-| **Tailscale serve** | Gives the PC an `https://<pc-name>.<tailnet>.ts.net` address with a real HTTPS certificate, and only lets devices in your Tailscale account through to the server |
+| **Tailscale serve** | Serves FitLog at `https://<pc-name>.<tailnet>.ts.net:8443` with a real HTTPS certificate, and only lets devices in your Tailscale account through to the server. Port 8443 keeps it clear of other services on the same PC that use the default port 443 |
 
 **Where data lives**
 
@@ -82,11 +82,14 @@ dart run bin/fitlog_server.dart       # start the server (keep this window open)
 When you see `FitLog server on http://127.0.0.1:8787`, **open a second terminal**:
 
 ```bash
-tailscale serve --bg 8787             # share the server on your tailnet (only needed once)
-tailscale serve status                # shows the URL, e.g. https://my-pc.tail1234.ts.net
+tailscale serve --bg --https=8443 http://127.0.0.1:8787   # share it on port 8443 of your tailnet (only needed once)
+tailscale serve status                                     # shows the URL, e.g. https://my-pc.tail1234.ts.net:8443
 ```
 
-If `status` shows `(tailnet only)` and `proxy http://127.0.0.1:8787`, it worked. If Tailscale asks you to enable HTTPS in its admin console the first time, follow the link it gives you.
+If `status` lists `proxy http://127.0.0.1:8787` under `…ts.net:8443 (tailnet only)`, it worked. The URL you open on the iPhone **includes `:8443`**.
+
+> [!CAUTION]
+> Always include `--https=8443`. Without it (e.g. `tailscale serve --bg 8787`), FitLog takes the default port 443 and **replaces any other service on this PC that already uses 443** (such as a monitoring dashboard). Don't run `tailscale serve reset` either; it removes every service's setting. If Tailscale asks you to enable HTTPS in its admin console the first time, follow the link it gives you.
 
 ### 2. One-time setup (iPhone)
 
@@ -116,8 +119,8 @@ If `status` shows `(tailnet only)` and `proxy http://127.0.0.1:8787`, it worked.
 1. Check that the PC is on and **not asleep**. Setting Windows' sleep option to **Never** is recommended
 2. Check that the server window is still open
 3. Check that Tailscale is connected on the iPhone
-4. On the PC, check that `tailscale serve status` still shows `proxy http://127.0.0.1:8787`
-5. If the server says `Can't listen on 127.0.0.1:8787` when it starts, another program is using that port. Start it with `--port 8788` and run `tailscale serve --bg 8788`
+4. On the PC, check that `tailscale serve status` still lists `proxy http://127.0.0.1:8787` under `:8443`, and that the URL on the iPhone includes `:8443`
+5. If the server says `Can't listen on 127.0.0.1:8787` when it starts, another program is using that port. Start it with `--port 8788` and run `tailscale serve --bg --https=8443 http://127.0.0.1:8788`
 
 > [!WARNING]
 > Only use `tailscale serve`. **Don't use `tailscale funnel`**, which publishes the site to the whole internet.
@@ -331,7 +334,7 @@ dart run bin/fitlog_server.dart                   # start the server
 
 | Option | Default | Description |
 |---|---|---|
-| `--port` | `8787` | Port to listen on. If you change it, also run `tailscale serve --bg <port>` |
+| `--port` | `8787` | Port to listen on. If you change it, also run `tailscale serve --bg --https=8443 http://127.0.0.1:<port>` |
 | `--host` | `127.0.0.1` | Address to listen on. Keep it local and let Tailscale handle outside access |
 | `--data` | `%USERPROFILE%\FitLogData` | Data folder |
 | `--web` | `build/web` | Location of the web app files |

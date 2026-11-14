@@ -42,7 +42,7 @@ flowchart LR
         A["Safari / 主畫面圖示<br>FitLog 網頁 App"]
     end
     subgraph PC["💻 家裡的電腦"]
-        B["tailscale serve<br>HTTPS 憑證"]
+        B["tailscale serve<br>HTTPS :8443"]
         C["FitLog 伺服器<br>127.0.0.1:8787"]
         D[("FitLogData<br>fitlog-data.json<br>+ snapshots")]
     end
@@ -55,7 +55,7 @@ flowchart LR
 |---|---|
 | **FitLog 網頁 App**（Flutter Web，`build/web`） | 介面與所有功能；開啟時從電腦載入資料，修改後依序寫回電腦 |
 | **FitLog 伺服器**（`bin/fitlog_server.dart`） | 提供網頁檔案與資料 API，把資料存成 JSON 檔；只聽本機 `127.0.0.1`，區網連不到 |
-| **Tailscale serve** | 給電腦一個 `https://<電腦名稱>.<tailnet>.ts.net` 網址（正式 HTTPS 憑證），只把你 Tailscale 帳號內的裝置轉進伺服器 |
+| **Tailscale serve** | 在 `https://<電腦名稱>.<tailnet>.ts.net:8443` 提供網址（正式 HTTPS 憑證），只把你 Tailscale 帳號內的裝置轉進伺服器；用 8443 埠是為了不影響同一台電腦上用預設 443 埠的其他服務 |
 
 **資料存在哪裡**
 
@@ -82,11 +82,14 @@ dart run bin/fitlog_server.dart       # 啟動伺服器（視窗保持開著）
 看到 `FitLog server on http://127.0.0.1:8787` 後，**另開一個終端機**：
 
 ```bash
-tailscale serve --bg 8787             # 把伺服器分享到你的 Tailscale 網路（只需設定一次）
-tailscale serve status                # 顯示網址，例如 https://my-pc.tail1234.ts.net
+tailscale serve --bg --https=8443 http://127.0.0.1:8787   # 分享到 Tailscale 網路的 8443 埠（只需設定一次）
+tailscale serve status                                     # 顯示網址，例如 https://my-pc.tail1234.ts.net:8443
 ```
 
-`status` 顯示 `(tailnet only)` 與 `proxy http://127.0.0.1:8787` 就是成功。第一次使用若提示要在 Tailscale 管理後台啟用 HTTPS，依提示的連結開啟即可。
+`status` 在 `…ts.net:8443 (tailnet only)` 底下顯示 `proxy http://127.0.0.1:8787` 就是成功。iPhone 要開的網址**包含 `:8443`**。
+
+> [!CAUTION]
+> 一定要帶 `--https=8443`。不帶的寫法（例如 `tailscale serve --bg 8787`）會佔用預設的 443 埠，**蓋掉這台電腦上其他已經用 443 的服務**（例如監控）。也不要執行 `tailscale serve reset`，它會清掉所有服務的設定。第一次使用若提示要在 Tailscale 管理後台啟用 HTTPS，依提示的連結開啟即可。
 
 ### 2. 第一次設定（iPhone）
 
@@ -116,8 +119,8 @@ tailscale serve status                # 顯示網址，例如 https://my-pc.tail
 1. 電腦是否開機且**沒有進入睡眠**（建議電源設定的「睡眠」改為「永不」）
 2. 伺服器視窗是否還開著
 3. iPhone 的 Tailscale 是否已連線
-4. 電腦執行 `tailscale serve status` 是否仍顯示 `proxy http://127.0.0.1:8787`
-5. 啟動伺服器時若顯示 `Can't listen on 127.0.0.1:8787`，代表連接埠被其他程式佔用：改用 `--port 8788` 啟動，並執行 `tailscale serve --bg 8788`
+4. 電腦執行 `tailscale serve status`，`:8443` 底下是否仍顯示 `proxy http://127.0.0.1:8787`；iPhone 開的網址是否有 `:8443`
+5. 啟動伺服器時若顯示 `Can't listen on 127.0.0.1:8787`，代表連接埠被其他程式佔用：改用 `--port 8788` 啟動，並執行 `tailscale serve --bg --https=8443 http://127.0.0.1:8788`
 
 > [!WARNING]
 > 請只用 `tailscale serve`，**不要用 `tailscale funnel`**。funnel 會把網站公開到整個網際網路。
@@ -331,7 +334,7 @@ dart run bin/fitlog_server.dart                   # 啟動伺服器
 
 | 參數 | 預設值 | 說明 |
 |---|---|---|
-| `--port` | `8787` | 監聽的連接埠（改了要同步改 `tailscale serve --bg <port>`） |
+| `--port` | `8787` | 監聽的連接埠（改了要同步執行 `tailscale serve --bg --https=8443 http://127.0.0.1:<port>`） |
 | `--host` | `127.0.0.1` | 監聽位址；保持本機即可，對外交給 Tailscale |
 | `--data` | `%USERPROFILE%\FitLogData` | 資料資料夾 |
 | `--web` | `build/web` | 網頁檔案位置 |
