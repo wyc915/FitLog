@@ -2,14 +2,14 @@
 
 <img src="assets/icon/icon.png" width="96" alt="FitLog icon">
 
-# FitLog 健身紀錄
+# FitLog 健身紀錄 · 網頁伺服器版
 
-**記錄每一次的進步** — 簡潔、離線、只屬於你的重訓與有氧紀錄 App
+**用 iPhone 記錄訓練，資料存在你自己的電腦上**
 
+![Web](https://img.shields.io/badge/client-iPhone%20Safari%20%28Web%29-4F46E5)
+![Server](https://img.shields.io/badge/server-Dart%20on%20your%20PC-0175C2?logo=dart&logoColor=white)
+![Tailscale](https://img.shields.io/badge/network-Tailscale%20%28private%29-242424?logo=tailscale&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS-4F46E5)
-![Offline](https://img.shields.io/badge/data-100%25%20local-10B981)
-![Version](https://img.shields.io/badge/version-1.0.0-6366F1)
 
 **中文** · [English](README.en.md)
 
@@ -23,20 +23,121 @@
 
 ## 簡介
 
-FitLog 是一款用 Flutter 開發的健身紀錄 App，支援 Android 與 iOS。
-打開就是一本月曆：哪天練了一目了然，點日期就能記錄當天的訓練。
-**不需要網路、不需要雲端帳號，所有資料只存在你的手機上**，並提供備份檔讓你自行搬移。
+這是 FitLog 的**網頁伺服器版**（`feature/web-server` 分支）：
 
-- 🗓️ 月曆式首頁，月／雙週／週三種檢視
-- 🔁 兩種記錄方式：依時間的**流程圖**或不分先後的**選單框**
-- 📈 報表、進步曲線、身體數據趨勢圖
-- 🏆 打破個人紀錄（PR）時跳出慶祝動畫
-- 🔒 App 鎖（PIN／指紋／Face ID）與完整的本機資安設計
-- 🌗 深色模式、中英文介面
+- 在 **iPhone 的 Safari** 上操作，介面和功能與手機 App 版相同，可「加入主畫面」當 App 使用
+- **所有資料存在家裡的電腦**，不在手機瀏覽器裡，Safari 清除網站資料或換手機都不會遺失
+- 手機透過 **[Tailscale](https://tailscale.com)** 私人網路連回電腦：在家、在健身房用行動網路都能記錄，而且**只有你的裝置連得到**
+- 不需要租雲端主機、不需要公開任何連接埠
+
+> 想要純手機離線版（Android / iOS App，資料存在手機上），請看 [`main` 分支](https://github.com/wyc915/FitLog/tree/main)。兩版用同一份程式碼，Android / iOS 編譯出來仍是離線 App。
 
 ---
 
-## 功能導覽
+## 🏗️ 系統架構
+
+```mermaid
+flowchart LR
+    subgraph Phone["📱 iPhone"]
+        A["Safari / 主畫面圖示<br>FitLog 網頁 App"]
+    end
+    subgraph PC["💻 家裡的電腦"]
+        B["tailscale serve<br>HTTPS 憑證"]
+        C["FitLog 伺服器<br>127.0.0.1:8787"]
+        D[("FitLogData<br>fitlog-data.json<br>+ snapshots")]
+    end
+    A -- "Tailscale 私人網路（加密）" --> B
+    B -- "轉送" --> C
+    C -- "讀寫" --> D
+```
+
+| 元件 | 角色 |
+|---|---|
+| **FitLog 網頁 App**（Flutter Web，`build/web`） | 介面與所有功能；開啟時從電腦載入資料，修改後依序寫回電腦 |
+| **FitLog 伺服器**（`bin/fitlog_server.dart`） | 提供網頁檔案與資料 API，把資料存成 JSON 檔；只聽本機 `127.0.0.1`，區網連不到 |
+| **Tailscale serve** | 給電腦一個 `https://<電腦名稱>.<tailnet>.ts.net` 網址（正式 HTTPS 憑證），只把你 Tailscale 帳號內的裝置轉進伺服器 |
+
+**資料存在哪裡**
+
+| 資料 | 位置 |
+|---|---|
+| 帳號、訓練紀錄、身體數據、設定、App 鎖 | 電腦：`%USERPROFILE%\FitLogData\fitlog-data.json` |
+| 每日備份 | 電腦：`FitLogData\snapshots\`（每天第一次寫入前自動備份，保留 30 天） |
+| 登入狀態 | 各裝置的瀏覽器（每個裝置各自登入；被清掉只需重新登入，紀錄不受影響） |
+
+---
+
+## 🚀 快速開始
+
+### 1. 第一次設定（電腦）
+
+需要：[Flutter](https://docs.flutter.dev/get-started/install)（內含 Dart）、[Tailscale](https://tailscale.com/download)。在專案資料夾執行：
+
+```bash
+flutter pub get                       # 安裝套件
+flutter build web                     # 產生網頁版到 build/web
+dart run bin/fitlog_server.dart       # 啟動伺服器（視窗保持開著）
+```
+
+看到 `FitLog server on http://127.0.0.1:8787` 後，**另開一個終端機**：
+
+```bash
+tailscale serve --bg 8787             # 把伺服器分享到你的 Tailscale 網路（只需設定一次）
+tailscale serve status                # 顯示網址，例如 https://my-pc.tail1234.ts.net
+```
+
+`status` 顯示 `(tailnet only)` 與 `proxy http://127.0.0.1:8787` 就是成功。第一次使用若提示要在 Tailscale 管理後台啟用 HTTPS，依提示的連結開啟即可。
+
+### 2. 第一次設定（iPhone）
+
+1. 從 App Store 安裝 **Tailscale**，用與電腦**同一個帳號**登入並開啟連線
+2. 用 **Safari** 開上一步的網址，註冊帳號
+3. 點分享按鈕 →「**加入主畫面**」，之後從主畫面圖示開啟
+
+### 3. 每次使用前
+
+| 情況 | 要做的事 |
+|---|---|
+| 電腦一直開著、伺服器視窗沒關 | 不用做任何事，直接在 iPhone 開啟 |
+| **電腦重開機後** | 在專案資料夾執行 `dart run bin/fitlog_server.dart`，視窗保持開著 |
+| 更新過程式（例如 `git pull`） | 先 `flutter build web`，再重新啟動伺服器 |
+
+**電腦重開機後各元件的狀態**
+
+| 元件 | 重開機後 |
+|---|---|
+| Tailscale | ✅ 開機自動啟動 |
+| `tailscale serve` 設定 | ✅ 會保留，不用重設 |
+| FitLog 伺服器 | ❌ **不會自動啟動**，需手動執行（沒開時 iPhone 打不開網頁） |
+| 你的資料 | ✅ 存在 `FitLogData` 資料夾，不受影響 |
+
+### 4. 連不上時檢查
+
+1. 電腦是否開機且**沒有進入睡眠**（建議電源設定的「睡眠」改為「永不」）
+2. 伺服器視窗是否還開著
+3. iPhone 的 Tailscale 是否已連線
+4. 電腦執行 `tailscale serve status` 是否仍顯示 `proxy http://127.0.0.1:8787`
+5. 啟動伺服器時若顯示 `Can't listen on 127.0.0.1:8787`，代表連接埠被其他程式佔用：改用 `--port 8788` 啟動，並執行 `tailscale serve --bg 8788`
+
+> [!WARNING]
+> 請只用 `tailscale serve`，**不要用 `tailscale funnel`**。funnel 會把網站公開到整個網際網路。
+
+---
+
+## 🔄 同步行為
+
+| 情況 | 行為 |
+|---|---|
+| 正常使用 | 每次修改立刻寫回電腦，依序送出不會亂序 |
+| 使用中電腦斷線 | 畫面上方出現「連不到電腦」提示；修改保留在頁面中並每 5 秒重試，恢復連線後自動存回（此時請勿關閉頁面） |
+| 開啟時連不到電腦 | 網頁無法開啟（網頁本身也由電腦提供） |
+| 多個裝置同時使用 | 回到 App 時若資料已在其他裝置更新，會自動重新載入；若在舊畫面上修改，會被擋下並要求「重新載入」，避免覆蓋較新的資料（該次修改需重做） |
+
+---
+
+## 📱 功能導覽
+
+> 截圖為網頁版畫面，與手機 App 版相同。
 
 ### 🗓️ 月曆首頁
 
@@ -128,38 +229,49 @@ FitLog 是一款用 Flutter 開發的健身紀錄 App，支援 Android 與 iOS�
 <tr>
 <td align="center"><b>設定</b></td>
 <td align="center"><b>深色模式</b><br><sub>（雙週檢視）</sub></td>
-<td align="center"><b>App 鎖</b></td>
+<td align="center"><b>App 鎖（PIN）</b></td>
 </tr>
 </table>
 
-| 設定項目 | 說明 |
+| 設定項目 | 網頁版說明 |
 |---|---|
 | 語言 | 中文／English |
 | 外觀 | 跟隨系統／淺色／深色 |
 | 紀錄編輯方式 | 流程圖／選單框 |
 | 月曆預設顯示 | 月／雙週／週（只決定開啟時的樣子） |
 | 每週起始日 | 星期一／星期日 |
-| App 鎖 | 關閉／4 位數 PIN／生物辨識（指紋、Face ID，PIN 為備用）；啟動或離開超過 30 秒需解鎖，忘記 PIN 可改用密碼登入 |
-| 資料備份 | 匯出 JSON 備份、匯出 CSV（Excel 可開）、從備份檔還原 |
-| 帳號 | 本機帳號註冊／登入／登出 |
+| App 鎖 | 關閉／4 位數 PIN；忘記 PIN 可改用密碼登入。**網頁版沒有生物辨識**（指紋／Face ID 僅手機 App 版） |
+| 資料備份 | 匯出 JSON 備份、匯出 CSV（Excel 可開）會開啟 iPhone 分享選單（電腦瀏覽器則直接下載）；可從備份檔還原 |
+| 帳號 | 註冊／登入／登出；帳號存在電腦上，每個裝置各自登入 |
 
 ---
 
 ## 🔐 資安設計
 
+**連線與伺服器**
+
 | 面向 | 做法 |
 |---|---|
-| 密碼與 PIN | 加鹽 PBKDF2-HMAC-SHA256（密碼 120,000 次、PIN 60,000 次），於背景 isolate 計算；以常數時間比對；舊版雜湊登入成功時自動升級 |
-| 暴力破解 | 登入連錯 5 次起暫停 30 秒（倍增，最多 15 分鐘）；PIN 連錯 5 次需改用密碼登入；錯誤次數重開 App 不會重置 |
-| 畫面保護 | 啟用 App 鎖時，Android 禁止截圖與最近使用畫面預覽（FLAG_SECURE），iOS 切到背景時蓋上隱私畫面 |
+| 對外範圍 | 伺服器只聽 `127.0.0.1`，區網與網際網路都連不到；唯一入口是 `tailscale serve`，只接受你 Tailscale 帳號內的裝置 |
+| 傳輸加密 | Tailscale（WireGuard）加密 + `*.ts.net` 正式 HTTPS 憑證 |
+| 跨站請求 | 資料 API 必須帶自訂標頭 `X-FitLog`，其他網站無法透過瀏覽器偷偷讀寫 |
+| 輸入檢查 | 限制 key 格式與單次寫入大小（16 MB）；靜態檔案拒絕 `..` 等路徑穿越 |
+| 資料一致 | 每筆資料帶版本號，舊版本寫入會被拒絕（409），不會蓋掉其他裝置的新資料 |
+| 寫檔安全 | 先寫暫存檔再取代（atomic），寫到一半斷電不會毀損；每日自動快照保留 30 天 |
+
+**App 本身**
+
+| 面向 | 做法 |
+|---|---|
+| 密碼與 PIN | 加鹽 PBKDF2-HMAC-SHA256（密碼 120,000 次、PIN 60,000 次），以常數時間比對；舊版雜湊登入成功時自動升級 |
+| 暴力破解 | 登入連錯 5 次起暫停 30 秒（倍增，最多 15 分鐘）；PIN 連錯 5 次需改用密碼登入；錯誤次數存在電腦上，重新整理不會重置 |
 | 敏感操作 | 關閉 App 鎖或更改 PIN 需先輸入目前的 PIN |
-| 系統備份 | Android 關閉自動備份與裝置轉移，資料只能透過 App 內的備份檔搬移 |
 | 備份還原 | 嚴格驗證格式、數值範圍與檔案大小（上限 10 MB），任一筆不合法就整份拒絕 |
-| CSV 匯出 | 中和 `= + - @` 開頭的儲存格以防試算表公式注入；匯出的暫存檔下次啟動自動清除 |
-| 簽章 | 正式版讀取 `android/key.properties`（已列入 .gitignore），沒有時才退回 debug key |
+| CSV 匯出 | 中和 `= + - @` 開頭的儲存格以防試算表公式注入 |
 
 > [!NOTE]
-> 手機上的資料以明文存放在 App 私有空間（未另外加密），一般手機其他 App 無法讀取，但 root／越獄過的裝置可能讀得到。
+> - 電腦上的 `fitlog-data.json` 為明文 JSON（未另外加密），請確保電腦帳號有設密碼；可自行把 `FitLogData` 資料夾納入電腦的備份
+> - 網頁版無法禁止截圖（手機 App 版的 FLAG_SECURE 只適用於 Android）
 
 ---
 
@@ -167,35 +279,38 @@ FitLog 是一款用 Flutter 開發的健身紀錄 App，支援 Android 與 iOS�
 
 | 類別 | 使用 |
 |---|---|
-| 框架 | Flutter 3 · Dart 3 |
+| 前端 | Flutter 3 Web · Dart 3 |
+| 伺服器 | Dart `dart:io` HttpServer（無外部套件），`bin/fitlog_server.dart` |
+| 網路 | Tailscale（`tailscale serve` 提供 HTTPS 與私人網路存取） |
+| 同步 | http 套件；`RemoteStore` 記憶體快取 + 依序寫回 + 版本號衝突偵測 |
 | 狀態管理 | provider（`ChangeNotifier`，依登入使用者綁定資料） |
-| 本機儲存 | shared_preferences（JSON） |
 | 介面 | table_calendar、flutter_animate、animations、自繪折線圖／長條圖 |
-| 安全 | crypto（PBKDF2）、local_auth（指紋／Face ID） |
-| 檔案 | share_plus、file_picker、path_provider |
-| 其他 | intl（日期與多語）、uuid |
+| 安全 | crypto（PBKDF2） |
+| 檔案 | share_plus（網頁版分享／下載）、file_picker |
+| 其他 | intl（日期與多語）、uuid、shared_preferences（僅存登入狀態） |
 
 <details>
 <summary><b>專案結構</b></summary>
 
 ```
+bin/
+  fitlog_server.dart          電腦端伺服器（網頁檔案 + 資料 API + 每日快照）
 lib/
-  main.dart                   進入點、Provider 設定、主題與鎖定流程
+  main.dart                   進入點、Provider、同步提示、連不到伺服器畫面
   theme.dart                  白 + 靛藍主題（含深色）、轉場動畫
   l10n/strings.dart           中英文字串
   models/models.dart          資料模型（使用者、訓練、組數、身體數據）
   data/exercise_catalog.dart  內建健身項目清單
   providers/                  登入、設定、訓練、身體數據、App 鎖狀態
   services/
-    storage.dart              本機儲存（SharedPreferences / JSON）
+    storage.dart              儲存層：網頁版走伺服器，Android / iOS 存在手機
+    remote_store.dart         與伺服器同步（快取、寫入佇列、重試、衝突偵測）
     backup.dart               備份匯出／還原、CSV
     crypto_utils.dart         PBKDF2、常數時間比對
-    secure_window.dart        Android 防截圖
+    platform/                 網頁重新載入（條件匯入）
   screens/                    登入、鎖定、首頁、當日紀錄、報表、進步曲線、身體數據、設定
   widgets/                    流程圖、選單框、項目挑選、組數編輯、圖表、共用元件
-test/                         單元測試（邏輯、資安）
-assets/icon/                  App icon 原圖
-assets/exercises/             項目圖示（<id>.png，可自行替換）
+test/                         單元測試（邏輯、資安、伺服器與同步）
 docs/screenshots/             README 截圖
 ```
 
@@ -203,51 +318,28 @@ docs/screenshots/             README 截圖
 
 ---
 
-## 📱 在 iPhone 用網頁版（資料存在家裡電腦）
-
-網頁版不會把資料存在手機瀏覽器裡，而是存在執行伺服器的電腦上；iPhone 透過 [Tailscale](https://tailscale.com) 私人網路連回電腦操作。
-
-```
-iPhone Safari ──Tailscale（HTTPS）──▶ 電腦：tailscale serve ──▶ FitLog 伺服器（127.0.0.1:8787）──▶ FitLogData\fitlog-data.json
-```
-
-**第一次設定（在電腦上）**
+## 🛠️ 開發與建置
 
 ```bash
-flutter build web                          # 產生網頁版
-dart run bin/fitlog_server.dart            # 啟動伺服器（保持視窗開著）
-tailscale serve --bg 8787                  # 把伺服器分享到你的 Tailscale 網路（HTTPS）
-tailscale serve status                     # 查看網址，例如 https://my-pc.tail1234.ts.net
+flutter pub get                                   # 安裝套件
+flutter test                                      # 單元測試（含伺服器與同步）
+flutter build web                                 # 網頁版 → build/web
+dart run bin/fitlog_server.dart                   # 啟動伺服器
 ```
 
-**iPhone 上**：安裝 Tailscale App 並登入同一個帳號 → 用 Safari 開上面的網址 → 分享 →「加入主畫面」。
+**伺服器參數**
 
-| 項目 | 說明 |
-|---|---|
-| 資料位置 | `%USERPROFILE%\FitLogData\fitlog-data.json`（可用 `--data <資料夾>` 指定）；每天第一次寫入前自動備份到 `snapshots\`，保留 30 天 |
-| 連線範圍 | 伺服器只聽 `127.0.0.1`，區網連不到；只有你 Tailscale 帳號內的裝置能透過 `tailscale serve` 進來。**請勿使用 `tailscale funnel`**（會公開到網際網路） |
-| 斷線時 | 畫面上方顯示提示，變更保留在頁面中並自動重試；連不到電腦時無法開啟 App |
-| 多裝置 | 每個裝置各自登入。若資料已在其他裝置更新，會要求重新載入，避免舊畫面覆蓋新資料 |
-| 限制 | 電腦需開機且不可睡眠；網頁版沒有生物辨識與防截圖（可用 PIN）；匯出備份會開啟分享選單或直接下載 |
-| 伺服器參數 | `--port 8787`、`--host 127.0.0.1`、`--data <資料夾>`、`--web build/web` |
+| 參數 | 預設值 | 說明 |
+|---|---|---|
+| `--port` | `8787` | 監聽的連接埠（改了要同步改 `tailscale serve --bg <port>`） |
+| `--host` | `127.0.0.1` | 監聽位址；保持本機即可，對外交給 Tailscale |
+| `--data` | `%USERPROFILE%\FitLogData` | 資料資料夾 |
+| `--web` | `build/web` | 網頁檔案位置 |
 
-想讓網頁版改回存在瀏覽器（不需要伺服器）：`flutter build web --dart-define=FITLOG_LOCAL=true`。
+**其他建置方式**
 
----
-
-## 🚀 開發與建置
-
-```bash
-flutter pub get            # 安裝套件
-flutter run                # 接手機或模擬器執行
-flutter test               # 單元測試
-flutter build apk          # Android 安裝檔
-flutter build web          # 網頁版（搭配 bin/fitlog_server.dart，見上一節）
-```
-
-- iOS 需在 Mac 上用 Xcode 簽名打包（`flutter build ios`）
-- 更新 App icon：`flutter test tool/render_icon_test.dart` 後執行 `dart run flutter_launcher_icons`
-- 更換項目圖示：把圖存成 `assets/exercises/<id>.png` 後重新 build 即可，清單見 [ICON_TODO.md](ICON_TODO.md)
+- 網頁版改回存在瀏覽器（不需要伺服器）：`flutter build web --dart-define=FITLOG_LOCAL=true`
+- Android / iOS App（資料存在手機）：`flutter build apk`；iOS 需在 Mac 上用 Xcode 簽名（`flutter build ios`）
 
 > [!IMPORTANT]
 > 專案路徑請維持**純英文、不含空白**（例如 `F:\Claude_fitlog`）。Dart 分析器與 Android Gradle 在 Windows 上遇到含中文的路徑會出錯。

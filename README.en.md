@@ -2,14 +2,14 @@
 
 <img src="assets/icon/icon.png" width="96" alt="FitLog icon">
 
-# FitLog
+# FitLog · Web Server Edition
 
-**Track every step of progress**: a clean, offline workout log for strength and cardio that keeps your data on your phone
+**Log your workouts on your iPhone and keep the data on your own PC**
 
+![Web](https://img.shields.io/badge/client-iPhone%20Safari%20%28Web%29-4F46E5)
+![Server](https://img.shields.io/badge/server-Dart%20on%20your%20PC-0175C2?logo=dart&logoColor=white)
+![Tailscale](https://img.shields.io/badge/network-Tailscale%20%28private%29-242424?logo=tailscale&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS-4F46E5)
-![Offline](https://img.shields.io/badge/data-100%25%20local-10B981)
-![Version](https://img.shields.io/badge/version-1.0.0-6366F1)
 
 [中文](README.md) · **English**
 
@@ -23,22 +23,121 @@
 
 ## Overview
 
-FitLog is a workout tracker built with Flutter for Android and iOS.
-It opens on a calendar that shows which days you trained. Tap a date to log that day's session.
-It works without a network connection or a cloud account. **All data stays on your phone**, and you can move it to another device with a backup file.
+This is the **web server edition** of FitLog (the `feature/web-server` branch):
 
-- 🗓️ Calendar home with month, two-week and week views
-- 🔁 Two ways to log: a time-ordered **flow** or an unordered **list**
-- 📈 Reports, per-exercise progress curves and body-measurement trends
-- 🏆 A celebration when you set a new personal record (PR)
-- 🔒 App lock (PIN, fingerprint or Face ID) and careful on-device security
-- 🌗 Dark mode, with Chinese and English UI
+- Use it in **Safari on your iPhone**. It has the same screens and features as the mobile app, and you can add it to your Home Screen to open it like an app
+- **All data is stored on your home PC**, not in the phone's browser, so it survives Safari clearing website data or switching to a new phone
+- The phone reaches the PC over a private **[Tailscale](https://tailscale.com)** network. You can log workouts at home or at the gym on mobile data, and **only your own devices can connect**
+- You don't need a cloud server, and you don't open any ports to the internet
 
-> Screenshots show the Traditional Chinese UI. Switch to English under **Settings → Language**.
+> For the fully offline mobile app (Android / iOS, data stored on the phone), see the [`main` branch](https://github.com/wyc915/FitLog/tree/main). Both editions share one codebase, and Android / iOS builds are still the offline app.
 
 ---
 
-## Feature tour
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Phone["📱 iPhone"]
+        A["Safari / Home Screen icon<br>FitLog web app"]
+    end
+    subgraph PC["💻 Home PC"]
+        B["tailscale serve<br>HTTPS certificate"]
+        C["FitLog server<br>127.0.0.1:8787"]
+        D[("FitLogData<br>fitlog-data.json<br>+ snapshots")]
+    end
+    A -- "Tailscale private network (encrypted)" --> B
+    B -- "forwards" --> C
+    C -- "reads / writes" --> D
+```
+
+| Component | Role |
+|---|---|
+| **FitLog web app** (Flutter Web, `build/web`) | All screens and features. It loads your data from the PC when it opens and writes each change back in order |
+| **FitLog server** (`bin/fitlog_server.dart`) | Serves the web app and a data API, and stores the data as a JSON file. It only listens on `127.0.0.1`, so the LAN can't reach it |
+| **Tailscale serve** | Gives the PC an `https://<pc-name>.<tailnet>.ts.net` address with a real HTTPS certificate, and only lets devices in your Tailscale account through to the server |
+
+**Where data lives**
+
+| Data | Location |
+|---|---|
+| Accounts, workouts, body measurements, settings, App lock | PC: `%USERPROFILE%\FitLogData\fitlog-data.json` |
+| Daily backups | PC: `FitLogData\snapshots\` (a copy is saved before the first write each day and kept for 30 days) |
+| Sign-in session | Each device's browser. Each device signs in on its own, and if the session is cleared you just sign in again; your records aren't affected |
+
+---
+
+## 🚀 Getting started
+
+### 1. One-time setup (PC)
+
+You need [Flutter](https://docs.flutter.dev/get-started/install) (includes Dart) and [Tailscale](https://tailscale.com/download). In the project folder, run:
+
+```bash
+flutter pub get                       # install packages
+flutter build web                     # build the web app into build/web
+dart run bin/fitlog_server.dart       # start the server (keep this window open)
+```
+
+When you see `FitLog server on http://127.0.0.1:8787`, **open a second terminal**:
+
+```bash
+tailscale serve --bg 8787             # share the server on your tailnet (only needed once)
+tailscale serve status                # shows the URL, e.g. https://my-pc.tail1234.ts.net
+```
+
+If `status` shows `(tailnet only)` and `proxy http://127.0.0.1:8787`, it worked. If Tailscale asks you to enable HTTPS in its admin console the first time, follow the link it gives you.
+
+### 2. One-time setup (iPhone)
+
+1. Install **Tailscale** from the App Store, sign in with the **same account** as the PC and turn the connection on
+2. Open the URL from the previous step in **Safari** and create an account
+3. Tap Share → **Add to Home Screen**, then open FitLog from that icon from now on
+
+### 3. Before each use
+
+| Situation | What to do |
+|---|---|
+| The PC has stayed on and the server window is still open | Nothing. Just open FitLog on the iPhone |
+| **After the PC restarts** | In the project folder, run `dart run bin/fitlog_server.dart` and keep the window open |
+| After updating the code (e.g. `git pull`) | Run `flutter build web` first, then restart the server |
+
+**What happens after the PC restarts**
+
+| Component | After a restart |
+|---|---|
+| Tailscale | ✅ Starts automatically with Windows |
+| `tailscale serve` setting | ✅ Kept. No need to set it up again |
+| FitLog server | ❌ **Doesn't start automatically.** Start it by hand; until you do, the iPhone can't open the page |
+| Your data | ✅ Safe in the `FitLogData` folder |
+
+### 4. If the iPhone can't connect
+
+1. Check that the PC is on and **not asleep**. Setting Windows' sleep option to **Never** is recommended
+2. Check that the server window is still open
+3. Check that Tailscale is connected on the iPhone
+4. On the PC, check that `tailscale serve status` still shows `proxy http://127.0.0.1:8787`
+5. If the server says `Can't listen on 127.0.0.1:8787` when it starts, another program is using that port. Start it with `--port 8788` and run `tailscale serve --bg 8788`
+
+> [!WARNING]
+> Only use `tailscale serve`. **Don't use `tailscale funnel`**, which publishes the site to the whole internet.
+
+---
+
+## 🔄 How syncing works
+
+| Situation | What happens |
+|---|---|
+| Normal use | Each change is written to the PC right away, in the order you made it |
+| The PC drops off while you're using the app | A "can't reach your PC" banner appears at the top. Your changes stay in the page and are retried every 5 seconds, then saved automatically once the PC is back. Don't close the page in the meantime |
+| The PC is unreachable when you open the app | The page doesn't open, because the PC also serves the page itself |
+| Several devices at once | When you return to the app and the data changed on another device, it reloads automatically. If you edit an out-of-date screen, the save is blocked and you're asked to **Reload**, so newer data is never overwritten. You'll need to redo that change |
+
+---
+
+## 📱 Feature tour
+
+> The screenshots show the web app, which looks the same as the mobile app. They use the Traditional Chinese UI; switch to English under **Settings → Language**.
 
 ### 🗓️ Calendar home
 
@@ -130,74 +229,88 @@ Pick the default mode in Settings, or switch from the top-right of the day scree
 <tr>
 <td align="center"><b>Settings</b></td>
 <td align="center"><b>Dark mode</b><br><sub>(two-week view)</sub></td>
-<td align="center"><b>App lock</b></td>
+<td align="center"><b>App lock (PIN)</b></td>
 </tr>
 </table>
 
-| Setting | Options |
+| Setting | In the web edition |
 |---|---|
 | Language | 中文 / English |
 | Appearance | System, light or dark |
 | Logging mode | Flow or list |
 | Default calendar view | Month, 2 weeks or week. This only sets the view at launch |
 | Week starts on | Monday or Sunday |
-| App lock | Off, 4-digit PIN, or biometrics (fingerprint or Face ID, with the PIN as a fallback). The app asks to unlock at launch and after more than 30 s in the background. If you forget the PIN, sign in with your password instead |
-| Data backup | Export a JSON backup, export CSV (opens in Excel), or restore from a backup |
-| Account | Register, sign in and sign out with a local account |
+| App lock | Off or a 4-digit PIN. If you forget the PIN, sign in with your password instead. **The web edition has no biometrics**; fingerprint and Face ID are only in the mobile app |
+| Data backup | Exporting a JSON backup or a CSV (opens in Excel) opens the iPhone share sheet, or downloads the file in a desktop browser. You can also restore from a backup |
+| Account | Register, sign in and sign out. Accounts are stored on the PC, and each device signs in on its own |
 
 ---
 
 ## 🔐 Security
 
+**Network and server**
+
 | Area | Approach |
 |---|---|
-| Passwords & PIN | Salted PBKDF2-HMAC-SHA256 (120,000 iterations for passwords, 60,000 for the PIN), computed in a background isolate and checked with a constant-time comparison. Older hashes are upgraded the next time you sign in |
-| Brute force | After 5 failed sign-ins, the app makes you wait 30 s, doubling each time up to 15 minutes. After 5 wrong PINs, you must sign in with your password. Failure counts persist when the app restarts |
-| Screen privacy | With App lock on, Android blocks screenshots and the recents preview (FLAG_SECURE), and iOS hides the app behind a privacy cover in the background |
+| Exposure | The server only listens on `127.0.0.1`, so neither the LAN nor the internet can reach it. The only way in is `tailscale serve`, which only accepts devices in your Tailscale account |
+| Encryption in transit | Tailscale (WireGuard) encryption plus a real HTTPS certificate for `*.ts.net` |
+| Cross-site requests | The data API requires a custom `X-FitLog` header, so other websites can't read or write your data through your browser |
+| Input checks | Key names and write sizes (16 MB max) are checked, and requests for static files that try to climb out of the web folder with `..` are rejected |
+| Consistency | Every record has a version number. A write based on an old version is rejected (409), so it can't overwrite newer data from another device |
+| Safe writes | The server writes to a temporary file and then swaps it in, so a power cut mid-write can't corrupt the data. A daily snapshot is kept for 30 days |
+
+**The app itself**
+
+| Area | Approach |
+|---|---|
+| Passwords & PIN | Salted PBKDF2-HMAC-SHA256 (120,000 iterations for passwords, 60,000 for the PIN), checked with a constant-time comparison. Older hashes are upgraded the next time you sign in |
+| Brute force | After 5 failed sign-ins, the app makes you wait 30 s, doubling each time up to 15 minutes. After 5 wrong PINs, you must sign in with your password. Failure counts are stored on the PC, so reloading the page doesn't reset them |
 | Sensitive actions | You must enter your current PIN to turn off App lock or change the PIN |
-| System backup | Android auto-backup and device transfer are off. Your data only moves through FitLog's own backup file |
 | Restore | The app checks the backup's format, value ranges and size (10 MB max). If any record is invalid, it rejects the whole file |
-| CSV export | Cells starting with `= + - @` are neutralized to prevent spreadsheet formula injection. Temporary export files are removed the next time the app starts |
-| Signing | Release builds are signed with the keystore in `android/key.properties` (git-ignored), or the debug key if that file is missing |
+| CSV export | Cells starting with `= + - @` are neutralized to prevent spreadsheet formula injection |
 
 > [!NOTE]
-> FitLog does not encrypt the data on your phone. It's stored as plain text in the app's private storage. Other apps on a normal phone can't read it, but it may be readable on a rooted or jailbroken device.
+> - `fitlog-data.json` on the PC is plain JSON and isn't encrypted. Make sure your Windows account has a password, and consider including the `FitLogData` folder in your PC backups
+> - The web edition can't block screenshots. FLAG_SECURE in the mobile app only applies to Android
 
 ---
 
 ## 🧰 Tech stack
 
-| Area | Packages |
+| Area | Used |
 |---|---|
-| Framework | Flutter 3 · Dart 3 |
+| Front end | Flutter 3 Web · Dart 3 |
+| Server | Dart `dart:io` HttpServer with no extra packages, in `bin/fitlog_server.dart` |
+| Network | Tailscale (`tailscale serve` provides HTTPS and private access) |
+| Sync | The http package. `RemoteStore` keeps an in-memory cache, writes changes back in order and detects conflicts with version numbers |
 | State | provider (`ChangeNotifier`, with data scoped to the signed-in user) |
-| Storage | shared_preferences (JSON) |
 | UI | table_calendar, flutter_animate, animations, custom line and bar charts |
-| Security | crypto (PBKDF2), local_auth (fingerprint and Face ID) |
-| Files | share_plus, file_picker, path_provider |
-| Other | intl (dates and localization), uuid |
+| Security | crypto (PBKDF2) |
+| Files | share_plus (share sheet / download on the web), file_picker |
+| Other | intl (dates and localization), uuid, shared_preferences (only for the sign-in session) |
 
 <details>
 <summary><b>Project structure</b></summary>
 
 ```
+bin/
+  fitlog_server.dart          PC server (web files + data API + daily snapshots)
 lib/
-  main.dart                   Entry point, providers, theme and lock flow
+  main.dart                   Entry point, providers, sync banner, server-down screen
   theme.dart                  White + indigo theme (incl. dark), transitions
   l10n/strings.dart           Chinese / English strings
   models/models.dart          Data models (user, workout, sets, body records)
   data/exercise_catalog.dart  Built-in exercise catalog
   providers/                  Auth, settings, workouts, body data, app lock
   services/
-    storage.dart              On-device storage (SharedPreferences / JSON)
+    storage.dart              Storage layer: server on the web, on-device on Android / iOS
+    remote_store.dart         Server sync (cache, write queue, retries, conflict detection)
     backup.dart               Backup export / restore, CSV
     crypto_utils.dart         PBKDF2, constant-time compare
-    secure_window.dart        Android screenshot blocking
+    platform/                 Web page reload (conditional import)
   screens/                    Auth, lock, home, day, reports, progress, body, settings
   widgets/                    Flow, list, exercise picker, set editor, charts
-test/                         Unit tests (logic, security)
-assets/icon/                  App icon source
-assets/exercises/             Exercise images (<id>.png, replaceable)
+test/                         Unit tests (logic, security, server and sync)
 docs/screenshots/             README screenshots
 ```
 
@@ -205,51 +318,28 @@ docs/screenshots/             README screenshots
 
 ---
 
-## 📱 Use the web app on iPhone (data on your home PC)
-
-The web build doesn't keep data in the phone's browser. It stores everything on the PC that runs the server, and the iPhone reaches that PC over a private [Tailscale](https://tailscale.com) network.
-
-```
-iPhone Safari ──Tailscale (HTTPS)──▶ PC: tailscale serve ──▶ FitLog server (127.0.0.1:8787) ──▶ FitLogData\fitlog-data.json
-```
-
-**One-time setup (on the PC)**
+## 🛠️ Build & develop
 
 ```bash
-flutter build web                          # build the web app
-dart run bin/fitlog_server.dart            # start the server (keep this window open)
-tailscale serve --bg 8787                  # share it on your tailnet over HTTPS
-tailscale serve status                     # shows the URL, e.g. https://my-pc.tail1234.ts.net
+flutter pub get                                   # install packages
+flutter test                                      # unit tests (incl. server and sync)
+flutter build web                                 # web app -> build/web
+dart run bin/fitlog_server.dart                   # start the server
 ```
 
-**On the iPhone**: install the Tailscale app and sign in with the same account, open the URL in Safari, then tap Share → **Add to Home Screen**.
+**Server options**
 
-| Topic | Details |
-|---|---|
-| Where data lives | `%USERPROFILE%\FitLogData\fitlog-data.json` (change it with `--data <folder>`). Before the first write each day, a copy is saved in `snapshots\` and kept for 30 days |
-| Who can connect | The server only listens on `127.0.0.1`, so the LAN can't reach it. Only devices in your Tailscale account get in, through `tailscale serve`. **Don't use `tailscale funnel`**, which publishes it to the internet |
-| When offline | A banner appears at the top; changes stay in the page and are retried automatically. The app can't open while the PC is unreachable |
-| Several devices | Each device signs in on its own. If another device changed the data, the app asks you to reload so an old screen can't overwrite newer data |
-| Limits | The PC must be on and awake. The web app has no biometrics or screenshot blocking (use the PIN). Export opens the share sheet or downloads the file |
-| Server options | `--port 8787`, `--host 127.0.0.1`, `--data <folder>`, `--web build/web` |
+| Option | Default | Description |
+|---|---|---|
+| `--port` | `8787` | Port to listen on. If you change it, also run `tailscale serve --bg <port>` |
+| `--host` | `127.0.0.1` | Address to listen on. Keep it local and let Tailscale handle outside access |
+| `--data` | `%USERPROFILE%\FitLogData` | Data folder |
+| `--web` | `build/web` | Location of the web app files |
 
-To keep a web build's data in the browser instead (no server): `flutter build web --dart-define=FITLOG_LOCAL=true`.
+**Other builds**
 
----
-
-## 🚀 Build & run
-
-```bash
-flutter pub get            # install packages
-flutter run                # run on a device or emulator
-flutter test               # unit tests
-flutter build apk          # Android package
-flutter build web          # web app (served by bin/fitlog_server.dart, see above)
-```
-
-- iOS builds are signed and packaged in Xcode on a Mac (`flutter build ios`)
-- To update the app icon, run `flutter test tool/render_icon_test.dart`, then `dart run flutter_launcher_icons`
-- To use your own exercise images, save them as `assets/exercises/<id>.png` and rebuild. The list of IDs is in [ICON_TODO.md](ICON_TODO.md)
+- To keep a web build's data in the browser instead (no server): `flutter build web --dart-define=FITLOG_LOCAL=true`
+- Android / iOS app (data on the phone): `flutter build apk`. iOS is signed and packaged in Xcode on a Mac (`flutter build ios`)
 
 > [!IMPORTANT]
 > Keep the project path **ASCII-only with no spaces** (e.g. `F:\Claude_fitlog`). On Windows, the Dart analyzer and Android Gradle fail on paths that contain Chinese characters.
