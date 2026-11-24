@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +20,8 @@ import 'screens/lock_screen.dart';
 import 'services/backup.dart';
 import 'services/platform/reload_stub.dart'
     if (dart.library.js_interop) 'services/platform/reload_web.dart';
+import 'services/platform/safe_area_stub.dart'
+    if (dart.library.js_interop) 'services/platform/safe_area_web.dart';
 import 'services/remote_store.dart';
 import 'services/storage.dart';
 import 'theme.dart';
@@ -84,10 +89,11 @@ class FitLogApp extends StatelessWidget {
       themeAnimationDuration: Duration.zero,
       builder: (context, child) {
         final dark = Theme.of(context).brightness == Brightness.dark;
-        return _CenteredFrame(
+        final app = _CenteredFrame(
           dark: dark,
           child: _PaletteScope(dark: dark, child: child!),
         );
+        return kIsWeb ? _WebSafeArea(child: app) : app;
       },
       locale: settings.locale,
       supportedLocales: const [Locale('zh', 'TW'), Locale('en', 'US')],
@@ -306,6 +312,61 @@ class _ServerDownApp extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Web: adds the iPhone status-bar / home-indicator insets to MediaQuery
+/// padding, so app bars and SafeArea keep a solid band below the status bar
+/// and content never scrolls under it (iOS blurs whatever is there). Read
+/// again on every metrics change and a few times after start, since iOS
+/// applies viewport-fit=cover a moment after the page sets it.
+class _WebSafeArea extends StatefulWidget {
+  const _WebSafeArea({required this.child});
+  final Widget child;
+
+  @override
+  State<_WebSafeArea> createState() => _WebSafeAreaState();
+}
+
+class _WebSafeAreaState extends State<_WebSafeArea> with WidgetsBindingObserver {
+  var _insets = webSafeArea();
+  final _timers = <Timer>[];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    for (final ms in const [100, 500, 1500, 4000]) {
+      _timers.add(Timer(Duration(milliseconds: ms), _refresh));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    for (final t in _timers) {
+      t.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() => _refresh();
+
+  void _refresh() {
+    final v = webSafeArea();
+    if (mounted && v != _insets) setState(() => _insets = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    EdgeInsets merge(EdgeInsets p) =>
+        p.copyWith(top: math.max(p.top, _insets.top), bottom: math.max(p.bottom, _insets.bottom));
+    return MediaQuery(
+      data: mq.copyWith(padding: merge(mq.padding), viewPadding: merge(mq.viewPadding)),
+      child: widget.child,
+    );
+  }
 }
 
 /// Tablets and desktop browsers: keep the phone-sized layout in a centred

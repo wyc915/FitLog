@@ -94,6 +94,10 @@ ThemeData buildTheme(Palette p) {
       surfaceTintColor: Colors.transparent,
       foregroundColor: p.ink,
       elevation: 0,
+      // No soft shadow / tint when content scrolls under the bar: the top
+      // edge stays a flat solid colour on every page.
+      scrolledUnderElevation: 0,
+      shadowColor: Colors.transparent,
       centerTitle: false,
       systemOverlayStyle: overlayStyle(p),
       titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: p.ink),
