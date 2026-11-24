@@ -82,8 +82,13 @@ class FitLogApp extends StatelessWidget {
       darkTheme: buildTheme(darkPalette),
       themeMode: settings.themeMode,
       themeAnimationDuration: Duration.zero,
-      builder: (context, child) =>
-          _PaletteScope(dark: Theme.of(context).brightness == Brightness.dark, child: child!),
+      builder: (context, child) {
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return _CenteredFrame(
+          dark: dark,
+          child: _PaletteScope(dark: dark, child: child!),
+        );
+      },
       locale: settings.locale,
       supportedLocales: const [Locale('zh', 'TW'), Locale('en', 'US')],
       localizationsDelegates: const [
@@ -301,4 +306,45 @@ class _ServerDownApp extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Tablets and desktop browsers: keep the phone-sized layout in a centred
+/// column instead of stretching it edge to edge. Pages, dialogs, sheets and
+/// snackbars all live inside the column, and they see its width through
+/// [MediaQuery], so nothing lays out against the full window.
+class _CenteredFrame extends StatelessWidget {
+  const _CenteredFrame({required this.dark, required this.child});
+  final bool dark;
+  final Widget child;
+
+  /// Windows wider than this get the centred column.
+  static const breakpoint = 600.0;
+
+  /// Width of the column on wide screens.
+  static const maxWidth = 560.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    if (mq.size.width <= breakpoint) return child;
+    final p = dark ? darkPalette : lightPalette;
+    return ColoredBox(
+      // Slightly darker than the page so the column reads as one surface.
+      color: dark ? const Color(0xFF07080D) : p.fill2,
+      child: Center(
+        child: Container(
+          width: maxWidth + 2, // + the two 1 px side borders
+          decoration: BoxDecoration(
+            border: Border.symmetric(vertical: BorderSide(color: p.border)),
+          ),
+          child: ClipRect(
+            child: MediaQuery(
+              data: mq.copyWith(size: Size(maxWidth, mq.size.height)),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
