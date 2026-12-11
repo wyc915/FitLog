@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../providers/auth_provider.dart';
 import '../services/storage.dart';
 import '../theme.dart';
+import '../widgets/barbell_glyph.dart';
 import '../widgets/common.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -78,12 +79,9 @@ class _AuthScreenState extends State<AuthScreen> {
                               Container(
                                     width: 84,
                                     height: 84,
+                                    alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [AppColors.brand, AppColors.indigoDark],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
+                                      color: AppColors.brand,
                                       borderRadius: BorderRadius.circular(26),
                                       boxShadow: [
                                         BoxShadow(
@@ -93,10 +91,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ),
                                       ],
                                     ),
-                                    child: const Icon(
-                                      Icons.fitness_center,
+                                    child: const BarbellGlyph(
+                                      size: 52,
                                       color: Colors.white,
-                                      size: 40,
                                     ),
                                   )
                                   .animate()

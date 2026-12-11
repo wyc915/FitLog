@@ -10,9 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fitlog/widgets/barbell_glyph.dart';
 
 const indigo = Color(0xFF4F46E5);
-const indigoDark = Color(0xFF3730A3);
 const size = 1024.0;
 
 Widget _canvas({required bool background, required double iconFraction, Color? color}) =>
@@ -22,17 +22,9 @@ Widget _canvas({required bool background, required double iconFraction, Color? c
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: background
-            ? const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [indigo, indigoDark],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              )
-            : null,
+        color: background ? indigo : null,
         child: iconFraction > 0
-            ? Icon(Icons.fitness_center, size: size * iconFraction, color: color ?? Colors.white)
+            ? BarbellGlyph(size: size * iconFraction, color: color ?? Colors.white)
             : null,
       ),
     );
@@ -67,22 +59,22 @@ void main() {
   testWidgets('render app icons', (tester) async {
     await _setUp(tester);
 
-    // iOS / legacy: full-bleed gradient (the OS rounds the corners).
-    await _render(tester, _canvas(background: true, iconFraction: 0.48), 'assets/icon/icon.png');
-    // Android adaptive: launcher_icons adds a 16% inset, so 0.47 ends up ~0.32 of the canvas.
+    // iOS / legacy: full-bleed flat indigo (the OS rounds the corners).
+    await _render(tester, _canvas(background: true, iconFraction: 0.62), 'assets/icon/icon.png');
+    // Android adaptive: launcher_icons adds a 16% inset, so 0.62 ends up ~0.42 wide.
     await _render(tester, _canvas(background: true, iconFraction: 0), 'assets/icon/icon_bg.png');
-    await _render(tester, _canvas(background: false, iconFraction: 0.47), 'assets/icon/icon_fg.png');
+    await _render(tester, _canvas(background: false, iconFraction: 0.62), 'assets/icon/icon_fg.png');
   });
 
   testWidgets('render web icons', (tester) async {
     await _setUp(tester);
-    final full = _canvas(background: true, iconFraction: 0.48);
+    final full = _canvas(background: true, iconFraction: 0.62);
     // iOS "Add to Home Screen" uses apple-touch-icon (180 px, corners rounded by iOS).
     await _render(tester, full, 'web/icons/apple-touch-icon.png', px: 180);
     await _render(tester, full, 'web/icons/Icon-192.png', px: 192);
     await _render(tester, full, 'web/icons/Icon-512.png', px: 512);
     // Maskable: keep the glyph inside the 80% safe zone.
-    final maskable = _canvas(background: true, iconFraction: 0.40);
+    final maskable = _canvas(background: true, iconFraction: 0.52);
     await _render(tester, maskable, 'web/icons/Icon-maskable-192.png', px: 192);
     await _render(tester, maskable, 'web/icons/Icon-maskable-512.png', px: 512);
     await _render(tester, full, 'web/favicon.png', px: 64);
